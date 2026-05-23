@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DOT — Mosaïque collaborative</title>
+
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+@font-face {
+  font-family: "VG5000";
+  src: url("fonts/VG.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+}
+
+:root {
+  --jaune-clair: #FFD78D;
+  --jaune: #F5D68F;
+  --jaune-fonce: #916108;
+  --bleu-clair: #92EAEB;
+  --bleu: #8CE5D8;
+  --bleu-fonce: #167274;
+  --rose-clair: #FFCCE6;
+  --rose: #FF9ACC;
+  --rose-fonce: #AD0057;
+  --vert-clair: #A6DEA6;
+  --vert: #41CA91;
+  --vert-fonce: #227754;
+  --noir: #212121;
+  --blanc: #FAFAFA;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: var(--blanc);
+  font-family: "Urbanist", "Avenir Next", Helvetica, Arial, sans-serif;
+  color: var(--noir);
+}
+
+/* ===== PAGE WRAPPER ===== */
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px 40px;
+}
+
+/* ===== LAYOUT PRINCIPAL — côte à côte sur desktop ===== */
+.main {
+  display: flex;
+  gap: 56px;
+  align-items: flex-start;
+}
+
+/* ===== PANEL (colonne droite) ===== */
+.panel {
+  flex: 1;
+  min-width: 0; /* empêche le débordement */
+}
+
+/* ===== STATUS ===== */
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 16px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ccc;
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+.status-dot.online  { background: var(--vert); }
+.status-dot.offline { background: var(--rose); }
+
+/* ===== TITRES ===== */
+.soft-title {
+  font-family: "VG5000", monospace;
+  font-size: 34px;
+  font-weight: normal;
+  line-height: 1.1;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  font-size: 17px;
+  line-height: 1.55;
+  color: #444;
+  margin-bottom: 28px;
+}
+
+/* ===== ENCART AIDE ===== */
+.help {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.7;
+  padding: 14px 16px;
+  background: #FAFAFA;
+  border-left: 4px solid var(--jaune);
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+.help strong { font-weight: 700; }
+
+/* ===== MESSAGE ===== */
+#message {
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  margin-bottom: 10px;
+  transition: all 0.2s;
+}
+#message:not(:empty) { padding: 10px 14px; }
+#message.success { background: var(--vert-clair); }
+#message.error   { background: var(--rose-clair); }
+#message.loading { background: var(--jaune-clair); }
+
+/* ===== TEXTAREA ===== */
+textarea {
+  display: block;
+  width: 100%;
+  height: 96px;
+  padding: 12px 14px;
+  font-family: monospace;
+  font-size: 14px;
+  border: 2px solid #DDD;
+  border-radius: 4px;
+  background: white;
+  color: var(--noir);
+  resize: none;
+  transition: border-color 0.2s;
+}
+textarea:focus { outline: none; border-color: var(--bleu); }
+
+/* ===== BOUTON — sous le textarea, aligné à droite ===== */
+.btn-submit {
+  display: block;
+  margin-top: 8px;
+  margin-left: auto;
+  padding: 11px 20px;
+  font-family: "Urbanist", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--bleu-clair);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.btn-submit:hover  { opacity: 0.85; transform: translateY(-1px); }
+.btn-submit:active { transform: translateY(0); }
+
+/* ===== MOSAÏQUE ===== */
+.fresque-container {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.y-axis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap, 5px);
+  padding-top: 28px;
+}
+.y-label {
+  height: var(--cs, 24px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-family: "VG5000", monospace;
+  font-size: 11px;
+  color: #888;
+  padding-right: 4px;
+  min-width: 18px;
+}
+
+.grid-wrapper { display: flex; flex-direction: column; }
+
+.x-axis {
+  display: flex;
+  gap: var(--gap, 5px);
+  margin-bottom: 6px;
+}
+.x-label {
+  width: var(--cs, 24px);
+  text-align: center;
+  font-family: "VG5000", monospace;
+  font-size: 11px;
+  color: #888;
+}
+
+#fresque {
+  display: grid;
+  grid-template-columns: repeat(20, var(--cs, 24px));
+  grid-template-rows:    repeat(20, var(--cs, 24px));
+  gap: var(--gap, 5px);
+}
+.cell {
+  width:  var(--cs, 24px);
+  height: var(--cs, 24px);
+  background: #EBEBEB;
+}
+
+/* ===== PIXEL ANIM ===== */
+.pixel {
+  width: 100%;
+  height: 100%;
+  animation: pop 0.4s ease-out;
+}
+@keyframes pop {
+  0%   { transform: scale(0.3); }
+  70%  { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* ===== RESPONSIVE ===== */
+
+/* Tablette paysage */
+@media (max-width: 960px) {
+  :root { --cs: 20px; --gap: 4px; }
+  .page { padding: 36px 28px; }
+  .main { gap: 36px; }
+  .soft-title { font-size: 28px; }
+}
+
+/* Tablette portrait → bascule verticale */
+@media (max-width: 700px) {
+  .page { padding: 28px 20px; }
+
+  .main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+  }
+
+  /* Panel pleine largeur, au-dessus */
+  .panel {
+    width: 100%;
+    order: 1;
+  }
+
+  /* Mosaïque en bas, pleine largeur */
+  .fresque-container {
+    order: 2;
+    width: 100%;
+    gap: 0;
+  }
+  .y-axis, .x-axis { display: none; }
+  .grid-wrapper { width: 100%; }
+  #fresque {
+    grid-template-columns: repeat(20, 1fr);
+    grid-template-rows:    repeat(20, 1fr);
+    width: 100%;
+    aspect-ratio: 1;
+    gap: 2px;
+  }
+  .cell { width: auto; height: auto; }
+
+  .soft-title { font-size: 26px; }
+  .subtitle { font-size: 15px; margin-bottom: 20px; }
+}
+
+/* Mobile */
+@media (max-width: 420px) {
+  .page { padding: 20px 16px; }
+  .soft-title { font-size: 22px; }
+  .subtitle { font-size: 14px; }
+  .help { font-size: 13px; }
+  textarea { font-size: 13px; height: 88px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="page">
+  <div class="main">
+
+    <!-- MOSAÏQUE AVEC AXES -->
+    <div class="fresque-container">
+      <div class="y-axis" id="yAxis"></div>
+      <div class="grid-wrapper">
+        <div class="x-axis" id="xAxis"></div>
+        <div id="fresque"></div>
+      </div>
+    </div>
+
+    <!-- COLONNE DROITE -->
+    <div class="panel">
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Connexion…</span>
+      </div>
+      <h1 class="soft-title">Mosaïque collective</h1>
+      <div class="subtitle">
+        Construisons collectivement, pixel après pixel,<br>
+        un numérique plus responsable.
+      </div>
+
+      <div class="help">
+        <strong>Instructions pour ajouter ton pixel :</strong><br><br>
+        <strong>forme</strong> rond | carre | arrondi<br>
+        <strong>couleur</strong> jaune | bleu | rose | vert<br>
+        <strong>position</strong> x y <em>(ex: A 5, K 12, T 20)</em>
+      </div>
+
+      <div id="message"></div>
+
+      <textarea id="terminal">forme rond
+couleur rose
+position H 12</textarea>
+      <button class="btn-submit" onclick="executer()">Ajouter mon pixel</button>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+// ===== CONFIG FIREBASE =====
+const firebaseConfig = {
+  apiKey: "AIzaSyC7pHAnlK7JuwoVyDJjLIVrOL5CeANEUlU",
+  authDomain: "dot-com-af3fc.firebaseapp.com",
+  projectId: "dot-com-af3fc",
+  storageBucket: "dot-com-af3fc.firebasestorage.app",
+  messagingSenderId: "735476977403",
+  appId: "1:735476977403:web:a3edfd90e77f90dde6aa5e"
+};
+
+// ===== MOT DE PASSE ADMIN =====
+const ADMIN_PASSWORD = "dot2026";
+
+// ===== INIT FIREBASE =====
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const pixelsRef = db.collection("pixels");
+
+// ===== CONSTANTES =====
+const SIZE = 20;
+const colors = {
+  jaune: "#FFD78D",
+  bleu: "#92EAEB",
+  rose: "#FFBFDF",
+  vert: "#A6DEA6"
+};
+const notes = {
+  jaune: 523.25,
+  bleu: 659.25,
+  rose: 783.99,
+  vert: 880.00
+};
+
+const fresque = document.getElementById("fresque");
+const message = document.getElementById("message");
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+
+// ===== CONSTRUCTION DE LA GRILLE =====
+const xAxis = document.getElementById("xAxis");
+const yAxis = document.getElementById("yAxis");
+
+for(let i = 0; i < SIZE; i++) {
+  const label = document.createElement("div");
+  label.className = "x-label";
+  label.textContent = String.fromCharCode(65 + i);
+  xAxis.appendChild(label);
+}
+
+for(let i = 1; i <= SIZE; i++) {
+  const label = document.createElement("div");
+  label.className = "y-label";
+  label.textContent = i;
+  yAxis.appendChild(label);
+}
+
+const cells = [];
+for(let i = 0; i < SIZE * SIZE; i++) {
+  const c = document.createElement("div");
+  c.className = "cell";
+  fresque.appendChild(c);
+  cells.push(c);
+}
+
+// ===== ÉTAT LOCAL =====
+let addedPixels = [];
+let localPixelKeys = new Set(); // pour tracker les cases occupées
+
+// ===== ÉCOUTE TEMPS RÉEL FIREBASE =====
+pixelsRef.onSnapshot((snapshot) => {
+  // Mise à jour du statut
+  statusDot.className = "status-dot online";
+  statusText.textContent = "En direct";
+
+  // Vider la grille visuellement
+  cells.forEach(c => c.innerHTML = "");
+  addedPixels = [];
+  localPixelKeys.clear();
+
+  snapshot.forEach((doc) => {
+    const p = doc.data();
+    afficherPixel(p, false);
+  });
+
+}, (error) => {
+  statusDot.className = "status-dot offline";
+  statusText.textContent = "Hors ligne";
+});
+
+// ===== AFFICHER UN PIXEL =====
+function afficherPixel(p, animate = true) {
+  const idx = p.y * SIZE + p.x;
+  if(idx < 0 || idx >= cells.length) return;
+  const cell = cells[idx];
+
+  const px = document.createElement("div");
+  px.className = "pixel";
+  if(!animate) px.style.animation = "none";
+  px.style.background = colors[p.couleur];
+  if(p.forme === "rond") px.style.borderRadius = "50%";
+  if(p.forme === "arrondi") px.style.borderRadius = "6px";
+
+  cell.innerHTML = "";
+  cell.appendChild(px);
+
+  const key = `${p.x}_${p.y}`;
+  localPixelKeys.add(key);
+  addedPixels.push({ couleur: p.couleur, element: px });
+}
+
+// ===== PARSING ET AJOUT =====
+function executer() {
+  const lignes = document.getElementById("terminal").value.split("\n");
+  let p = { forme: null, couleur: null, x: null, y: null };
+
+  for(let l of lignes) {
+    l = l.trim();
+    if(!l) continue;
+    const s = l.split(" ");
+    if(s[0] === "forme") p.forme = s[1];
+    if(s[0] === "couleur") p.couleur = s[1];
+    if(s[0] === "position") {
+      const xInput = s[1];
+      if(isNaN(xInput)) {
+        const code = xInput.toUpperCase().charCodeAt(0);
+        p.x = (code >= 65 && code <= 84) ? code - 65 : null;
+      } else {
+        p.x = parseInt(xInput);
+      }
+      p.y = parseInt(s[2]) - 1;
+    }
+  }
+
+  ajouterPixel(p);
+}
+
+async function ajouterPixel(p) {
+  if(!p.forme || !colors[p.couleur] || p.x == null || p.y == null)
+    return erreur("Instructions incomplètes");
+  if(p.x < 0 || p.y < 0 || p.x >= SIZE || p.y >= SIZE)
+    return erreur("Position hors mosaïque");
+
+  const key = `${p.x}_${p.y}`;
+  if(localPixelKeys.has(key)) {
+    const lettre = String.fromCharCode(65 + p.x);
+    return erreur(`Case ${lettre} ${p.y + 1} déjà occupée`);
+  }
+
+  try {
+    setMessage("loading", "Envoi…");
+    await pixelsRef.doc(key).set({
+      x: p.x,
+      y: p.y,
+      forme: p.forme,
+      couleur: p.couleur,
+      timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setMessage("success", "Pixel ajouté ✨");
+    jouerJingle();
+  } catch(e) {
+    erreur("Erreur de connexion");
+    console.error(e);
+  }
+}
+
+// ===== JINGLE =====
+function jouerJingle() {
+  let i = 0;
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function jouerNote() {
+    if(i >= addedPixels.length) return;
+    const pixelData = addedPixels[i];
+    const freq = notes[pixelData.couleur];
+
+    pixelData.element.style.boxShadow = '0 0 20px 5px rgba(255,255,255,0.9), 0 0 30px 10px ' + colors[pixelData.couleur];
+    pixelData.element.style.transform = 'scale(1.3)';
+    pixelData.element.style.transition = 'all 0.1s ease';
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+
+    setTimeout(() => {
+      pixelData.element.style.boxShadow = 'none';
+      pixelData.element.style.transform = 'scale(1)';
+    }, 250);
+
+    i++;
+    setTimeout(jouerNote, 300);
+  }
+
+  jouerNote();
+}
+
+// ===== HELPERS =====
+function setMessage(type, text) {
+  message.className = type;
+  message.textContent = text;
+}
+
+function erreur(t) {
+  setMessage("error", t);
+}
+</script>
+
+</body>
+</html>

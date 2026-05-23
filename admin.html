@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DOT — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face {
+  font-family: "VG5000";
+  src: url("fonts/VG.woff2") format("woff2");
+}
+
+:root {
+  --rose-clair: #FFCCE6;
+  --rose-fonce: #AD0057;
+  --vert-clair: #A6DEA6;
+  --bleu-clair: #92EAEB;
+  --jaune-clair: #FFD78D;
+  --noir: #212121;
+  --blanc: #FAFAFA;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--blanc);
+  font-family: "Urbanist", sans-serif;
+  color: var(--noir);
+}
+
+.card {
+  width: 360px;
+  padding: 40px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 4px 40px rgba(0,0,0,0.08);
+}
+
+h1 {
+  font-family: "VG5000", monospace;
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 28px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 24px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ccc;
+  transition: background 0.3s;
+}
+.status-dot.online { background: #41CA91; }
+
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #444;
+  margin-bottom: 6px;
+}
+
+input {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-family: monospace;
+  border: 2px solid #ddd;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  transition: border-color 0.2s;
+}
+
+input:focus { outline: none; border-color: var(--bleu-clair); }
+
+#loginError {
+  font-size: 13px;
+  color: var(--rose-fonce);
+  min-height: 18px;
+  margin-bottom: 12px;
+}
+
+.btn {
+  width: 100%;
+  padding: 13px;
+  font-family: "Urbanist", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.1s;
+}
+
+.btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+
+.btn-login { background: var(--bleu-clair); color: var(--noir); }
+
+/* ===== PANEL ADMIN ===== */
+#adminPanel { display: none; }
+
+.info-box {
+  padding: 14px;
+  background: #f5f5f5;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+  color: #444;
+}
+
+.count {
+  font-family: "VG5000", monospace;
+  font-size: 36px;
+  text-align: center;
+  margin-bottom: 4px;
+  color: var(--noir);
+}
+
+.count-label {
+  text-align: center;
+  font-size: 13px;
+  color: #999;
+  margin-bottom: 24px;
+}
+
+.btn-reset {
+  background: var(--rose-clair);
+  color: var(--rose-fonce);
+  margin-bottom: 10px;
+}
+
+#adminMessage {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 20px;
+  padding: 8px;
+  border-radius: 4px;
+}
+
+#adminMessage.success { background: var(--vert-clair); }
+#adminMessage.error { background: var(--rose-clair); color: var(--rose-fonce); }
+#adminMessage.loading { background: var(--jaune-clair); }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- LOGIN -->
+  <div id="loginPanel">
+    <h1>Admin ⚙</h1>
+    <div class="subtitle">Accès réservé</div>
+
+    <div class="status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Connexion Firebase…</span>
+    </div>
+
+    <label>Mot de passe</label>
+    <input type="password" id="passwordInput" placeholder="••••••••" onkeydown="if(event.key==='Enter') login()">
+    <div id="loginError"></div>
+    <button class="btn btn-login" onclick="login()">Accéder →</button>
+  </div>
+
+  <!-- PANEL ADMIN -->
+  <div id="adminPanel">
+    <h1>Admin ⚙</h1>
+    <div class="subtitle">Gestion de la mosaïque</div>
+
+    <div class="count" id="pixelCount">—</div>
+    <div class="count-label">pixels dans la grille</div>
+
+    <button class="btn btn-reset" onclick="viderGrille()">✕ Vider toute la grille</button>
+    <div id="adminMessage"></div>
+  </div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+const ADMIN_PASSWORD = "dot2026"; // ← change ton mot de passe ici
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC7pHAnlK7JuwoVyDJjLIVrOL5CeANEUlU",
+  authDomain: "dot-com-af3fc.firebaseapp.com",
+  projectId: "dot-com-af3fc",
+  storageBucket: "dot-com-af3fc.firebasestorage.app",
+  messagingSenderId: "735476977403",
+  appId: "1:735476977403:web:a3edfd90e77f90dde6aa5e"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const pixelsRef = db.collection("pixels");
+
+// Statut connexion
+pixelsRef.limit(1).onSnapshot(() => {
+  document.getElementById("statusDot").className = "status-dot online";
+  document.getElementById("statusText").textContent = "Firebase connecté";
+});
+
+function login() {
+  const pwd = document.getElementById("passwordInput").value;
+  if(pwd !== ADMIN_PASSWORD) {
+    document.getElementById("loginError").textContent = "Mot de passe incorrect.";
+    return;
+  }
+  document.getElementById("loginPanel").style.display = "none";
+  document.getElementById("adminPanel").style.display = "block";
+  ecouterPixels();
+}
+
+function ecouterPixels() {
+  pixelsRef.onSnapshot((snap) => {
+    document.getElementById("pixelCount").textContent = snap.size;
+  });
+}
+
+async function viderGrille() {
+  const msg = document.getElementById("adminMessage");
+  msg.className = "loading";
+  msg.textContent = "Vidage en cours…";
+
+  try {
+    const snapshot = await pixelsRef.get();
+    const batch = db.batch();
+    snapshot.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+    msg.className = "success";
+    msg.textContent = "Grille vidée avec succès ✓";
+  } catch(e) {
+    msg.className = "error";
+    msg.textContent = "Erreur : " + e.message;
+  }
+}
+</script>
+
+</body>
+</html>
